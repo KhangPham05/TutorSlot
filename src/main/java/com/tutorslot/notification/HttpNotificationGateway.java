@@ -11,6 +11,8 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
+import java.util.concurrent.CancellationException;
+
 @Component
 public class HttpNotificationGateway implements NotificationGateway {
 
@@ -51,7 +53,9 @@ public class HttpNotificationGateway implements NotificationGateway {
                 log.warn("Notification attempt {}/{} failed: key={} cause={} (client error, not retrying)",
                         attempt, maxAttempts, request.idempotencyKey(), e.getStatusCode());
                 return NotificationResult.failure("Client error: " + e.getStatusCode(), attempt);
-            } catch (HttpServerErrorException | ResourceAccessException e) {
+            } catch (HttpServerErrorException | ResourceAccessException | CancellationException e) {
+                // Spring 6.2.8 sometimes throws a raw CancellationException when the read timeout
+                // fires instead of wrapping it, so treat it as the timeout it is.
                 lastFailureReason = e.getMessage();
                 log.warn("Notification attempt {}/{} failed: key={} cause={}",
                         attempt, maxAttempts, request.idempotencyKey(), lastFailureReason);
