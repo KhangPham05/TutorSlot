@@ -37,8 +37,8 @@ reminders go out as a plain template.
 
 ## Project milestones
 
-Built in four milestones. Each report covers the design, the decisions, and the tests, and links
-its demo video.
+Built in four milestones, then a final delivery. Each report covers the design, the decisions,
+and the tests, and links its demo video.
 
 | Milestone | What it added | Report and demo |
 |---|---|---|
@@ -46,6 +46,7 @@ its demo video.
 | 2. Booking | Login with two roles, slot search and paging, booking that can never double-book (row lock and a partial unique index), cancelling, and the tutor dashboard | [Milestone 2 report](https://docs.google.com/document/d/1RKEh6nZdu90lBLhoBK8O4jnNGlggVO6vAogd28SX_oE/edit?usp=sharing) |
 | 3. Production ready | Notifications over a real HTTP boundary with timeouts, retries, and a resend queue; logs, health, metrics, Docker, and CI | [Milestone 3 report](https://docs.google.com/document/d/17nUPhu_X9yTa5wd1nMJoan8L1GbxzRSx_Mi69JnB8sU/edit?usp=sharing) |
 | 4. Enterprise AI | A chat agent that books and cancels through tools and always asks first, a reminder agent, and policy answers grounded in a knowledge file (Spring AI and Gemini); a Next.js frontend on a JWT API; Flyway migrations so data survives restarts | [Milestone 4 report](https://docs.google.com/document/d/1qObcvqv-g0Xt5QK4d6aJ66JIsH1XzSaBrs1Bxqyn9m0/edit?usp=sharing) |
+| Final project | Every requirement checked end to end on a fresh Docker run, and a fix so a timed out notification is always queued for resend | [Final report](FINAL_REPORT_LINK) · [Demo video](DEMO_VIDEO_LINK) |
 
 ## Quick start
 
@@ -112,7 +113,8 @@ the web pages use, so the agents follow exactly the same rules as a person click
 
 ### The booking agent
 
-Students click **Assistant** in the navbar (`/customer/assistant`) and chat in plain language:
+Students click **Assistant** in the navbar (`/assistant` in the Next.js app, `/customer/assistant`
+on the server-rendered pages) and chat in plain language:
 
 - *What's your cancellation policy?*
 - *Find the earliest Calculus slot this week and book it* (it shows the slot and asks "Shall I
@@ -133,9 +135,10 @@ each a thin wrapper around an existing service:
 
 The safety rules are enforced in code, not just asked for in the prompt:
 
-- **The customer id never comes from the AI.** The controller takes it from the login session and
-  passes it to the tools through Spring AI's *tool context*, which the model never sees. No tool
-  has a user id parameter, so no message can make it book for someone else.
+- **The customer id never comes from the AI.** The controller takes it from the logged-in user
+  (the web session, or the JWT in the Next.js app) and passes it to the tools through Spring AI's
+  *tool context*, which the model never sees. No tool has a user id parameter, so no message can
+  make it book for someone else.
 - **Confirm before writing.** Each proposal remembers the turn (message number) it was made in,
   and `confirmPendingAction` only carries out a proposal from an *earlier* turn. So nothing is
   booked or cancelled until the student has seen the details and sent a new message, even if the
@@ -458,7 +461,7 @@ The database lives in the named volume, so bookings survive `docker compose rest
 full `docker compose down` and `up`. Only `down -v` deletes it.
 
 ```bash
-docker compose stop db     # /health now returns 503
+docker compose stop db     # /health now returns 503 (each check waits about 30s for the db first)
 docker compose start db    # back to 200 UP within a few seconds
 docker compose down -v     # stop everything and delete the data; the next up starts fresh
 ```
@@ -517,14 +520,15 @@ TutorSlot/
 ├── Dockerfile, .dockerignore          # multi-stage build; see "Docker" above
 ├── docker-compose.yml                 # db, app, and web services
 ├── .github/workflows/ci.yml           # tests, a Next.js build, and docker build checks, on every push
-├── docs/er-diagram.svg                # ER diagram used in this README
+├── docs/                              # the diagrams used in this README (architecture,
+│                                      #   notifications, ER)
 ├── src/
 │   ├── main/
 │   │   ├── java/com/tutorslot/
 │   │   │   ├── TutorSlotApplication.java      # Spring Boot entry point
 │   │   │   ├── controller/                    # HomeController, SlotController, LoginController,
 │   │   │   │                                  #   BookingController, AppointmentController,
-│   │   │   │                                  #   ProviderController
+│   │   │   │                                  #   ProviderController, AssistantController
 │   │   │   ├── controller/api/                # the JSON API for the Next.js app -- AuthApiController,
 │   │   │   │                                  #   SlotApiController, CustomerApiController,
 │   │   │   │                                  #   AssistantApiController, ProviderApiController
